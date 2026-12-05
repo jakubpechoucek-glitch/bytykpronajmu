@@ -301,6 +301,17 @@
       { k: "dokument", l: "Dokument v Dropboxu", t: "text", wide: true, help: "Cesta k souboru, např. /Data z Dellu/Nemovitosti/…/smlouva.docx, nebo odkaz https://…" },
       { k: "poznamka", l: "Poznámka", t: "area", wide: true },
     ],
+    predpis: [
+      { k: "plati_od", l: "Platí od", t: "date", req: true, help: "Od kterého měsíce se podle předpisu platí (obvykle 1. 1.)" },
+      { k: "celkem", l: "Měsíčně celkem [Kč]", t: "num", req: true, help: "Platba celkem z evidenčního listu. Byt prodán / předpis skončil → nový předpis s částkou 0." },
+      { k: "fond_oprav", l: "Z toho fond oprav [Kč]", t: "num", help: "Dlouhodobá záloha (fond oprav) – nájemníkovi se nepřeúčtovává" },
+      { k: "prijemce", l: "SVJ / správce", t: "text" },
+      { k: "ucet", l: "Na účet", t: "text" },
+      { k: "vs", l: "Variabilní symbol", t: "text" },
+      { k: "splatnost_den", l: "Splatnost (den v měsíci)", t: "int" },
+      { k: "dokument", l: "Evidenční list v Dropboxu", t: "text", wide: true, help: "Cesta k souboru, např. /Data z Dellu/Nemovitosti/…/evidencni_list.pdf, nebo odkaz https://…" },
+      { k: "poznamka", l: "Poznámka", t: "area", wide: true },
+    ],
     odhad: [
       { k: "datum", l: "Datum odhadu", t: "date", req: true },
       { k: "cena_m2", l: "Cena za m² [Kč]", t: "num", req: true },
@@ -637,6 +648,8 @@
           <p class="note">Kliknutím na nájemce rozbalíte jeho smlouvy a dodatky. 📄 otevře dokument v Dropboxu.</p>` : `<p class="muted">Zatím žádná smlouva.</p>`}
       </section>
 
+      ${sekcePredpisu(byt, den)}
+
       ${sekceVyuctovani(byt)}
 
       <section class="card">
@@ -693,6 +706,12 @@
       tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); prepni(e); } };
     });
     $$("[data-pronajem]", main).forEach((b) => (b.onclick = () => upravitZaznam("pronajmy", "pronajem", "Upravit smlouvu", byt, pron.find((p) => String(p.id) === b.dataset.pronajem))));
+    $("#novy-predpis").onclick = () => {
+      const posl = F.predpisyBytu(data.predpisy, byt.id).pop();
+      upravitZaznam("predpisy", "predpis", "Nový předpis záloh SVJ", byt, null,
+        posl ? { prijemce: posl.prijemce, ucet: posl.ucet, vs: posl.vs, splatnost_den: posl.splatnost_den, fond_oprav: posl.fond_oprav } : {});
+    };
+    $$("[data-predpis]", main).forEach((b) => (b.onclick = () => upravitZaznam("predpisy", "predpis", "Upravit předpis záloh SVJ", byt, data.predpisy.find((p) => String(p.id) === b.dataset.predpis))));
     $("#nove-vyuct").onclick = () => upravitVyuctovani(byt, null);
     $$("[data-vyuct]", main).forEach((b) => (b.onclick = () => upravitVyuctovani(byt, data.vyuctovani.find((x) => String(x.id) === b.dataset.vyuct))));
     $$("[data-odeslano]", main).forEach((b) => (b.onclick = () => upravitOdeslani(data.vyuctovani.find((x) => String(x.id) === b.dataset.odeslano))));
@@ -1159,6 +1178,49 @@
   const cisloMeke = (x) => { try { return cislo(x ?? ""); } catch (e) { return null; } };
   const mn = (x) => (x === null || x === undefined || x === "" ? "" : String(x).replace(".", ","));
   const vysledekText = (r) => (r.preplatek ? "Přeplatek" : r.nedoplatek ? "Nedoplatek" : "Vyrovnáno");
+
+  // Předpis záloh, které platí vlastník SVJ / správci (evidenční list) – historie, aktuální a ohlášená změna
+  function sekcePredpisu(byt, den) {
+    const chybi = (data._chybiTabulky || []).includes("predpisy");
+    const vse = F.predpisyBytu(data.predpisy, byt.id);
+    const akt = F.predpisKDatu(data.predpisy, byt.id, den);
+    const dalsi = vse.find((p) => String(p.plati_od).slice(0, 10) > den);
+    const hlavni = dalsi || akt;
+    const maFond = (p) => p.fond_oprav !== null && p.fond_oprav !== undefined && p.fond_oprav !== "";
+    const sluzby = (p) => Number(p.celkem) - (Number(p.fond_oprav) || 0);
+    const najem = F.aktivniPronajem(byt, data.pronajmy, den);
+    const zalohaNaj = najem && najem.zaloha_mesic ? Number(najem.zaloha_mesic) : null;
+    // záloha nájemníka proti službám v předpisu (bez fondu oprav), teď i po ohlášené změně
+    const porovnani = (p, kdy) => {
+      if (zalohaNaj === null || !Number(p.celkem)) return "";
+      const sl = sluzby(p), r = zalohaNaj - sl;
+      return `<li class="${r >= 0 ? "" : "varovani"}"><span>${kdy}: záloha nájemníka ${F.fmtKc(zalohaNaj)} ${r >= 0 ? "pokrývá" : "nepokrývá"} služby v předpisu ${F.fmtKc(sl)}${maFond(p) ? "" : " (fond oprav nevyplněn, počítá se celý předpis)"}
+        – ${r >= 0 ? "rezerva" : "chybí"} ${F.fmtKc(Math.abs(r))} měsíčně${r < 0 ? `, ${F.fmtKc(Math.abs(r) * 12)} za rok` : ""}.</span></li>`;
+    };
+    const doc = (p) => { const o = odkazDokumentu(p.dokument); return o ? `<a href="${esc(o)}" target="_blank" rel="noopener" title="${esc(p.dokument)}">📄</a>` : ""; };
+    return `<section class="card" id="predpis">
+      <div class="card-head"><h2>Předpis záloh SVJ</h2><button class="btn small" id="novy-predpis" ${chybi ? "disabled" : ""}>+ Nový předpis</button></div>
+      ${chybi ? `<p class="err">V databázi chybí tabulka <code>predpisy</code>. Spusť znovu <code>supabase/schema.sql</code> v Supabase (SQL Editor).</p>` : ""}
+      ${vse.length ? `
+        ${hlavni ? `<dl class="info" style="margin-bottom:12px">
+          ${akt ? `<dt>Platí teď</dt><dd><b>${F.fmtKc(akt.celkem)}</b> / měs. od ${F.fmtDatum(akt.plati_od)}${maFond(akt) ? ` · fond oprav ${F.fmtKc(akt.fond_oprav)}, služby ${F.fmtKc(sluzby(akt))}` : ""} ${doc(akt)}</dd>` : ""}
+          ${dalsi ? `<dt>Změna</dt><dd><span class="badge warn">od ${F.fmtDatum(dalsi.plati_od)}</span> <b>${F.fmtKc(dalsi.celkem)}</b> / měs.${akt ? ` (${Number(dalsi.celkem) >= Number(akt.celkem) ? "+" : "−"}${F.fmtKc(Math.abs(Number(dalsi.celkem) - Number(akt.celkem)))})` : ""} ${doc(dalsi)}</dd>` : ""}
+          ${hlavni.prijemce ? `<dt>Komu</dt><dd>${esc(hlavni.prijemce)}</dd>` : ""}
+          ${hlavni.ucet ? `<dt>Platba</dt><dd>${esc(hlavni.ucet)}${hlavni.vs ? `, VS ${esc(hlavni.vs)}` : ""}${hlavni.splatnost_den ? `, do ${hlavni.splatnost_den}. dne v měsíci` : ""}</dd>` : ""}
+        </dl>` : ""}
+        ${zalohaNaj !== null && hlavni ? `<ul class="alerts" style="margin-bottom:12px">${akt ? porovnani(akt, "Teď") : ""}${dalsi ? porovnani(dalsi, `Od ${F.fmtDatum(dalsi.plati_od)}`) : ""}</ul>` : ""}
+        <div class="scroll"><table class="tbl">
+          <thead><tr><th>Platí od</th><th class="num">Celkem / měs.</th><th class="num">Fond oprav</th><th class="num">Služby</th><th class="hide-m">SVJ / správce</th><th></th></tr></thead>
+          <tbody>${[...vse].reverse().map((p) => `<tr>
+            <td>${F.fmtDatum(p.plati_od)} ${p === akt ? `<span class="badge ok">platí</span>` : p === dalsi ? `<span class="badge warn">nový</span>` : ""}${p.poznamka ? `<div class="muted" style="font-size:.8rem">${esc(p.poznamka)}</div>` : ""}</td>
+            <td class="num">${p === akt ? `<b>${F.fmtKc(p.celkem)}</b>` : F.fmtKc(p.celkem)}</td><td class="num">${maFond(p) ? F.fmtKc(p.fond_oprav) : "—"}</td><td class="num">${maFond(p) ? F.fmtKc(sluzby(p)) : "—"}</td>
+            <td class="hide-m">${esc(p.prijemce)}</td>
+            <td class="nowrap">${doc(p)} <button class="icon-btn" data-predpis="${p.id}" title="Upravit">✎</button></td>
+          </tr>`).join("")}</tbody></table></div>
+        <p class="note">Co platíme my jako vlastníci SVJ / správci. Služby = celkem − fond oprav; ty má pokrýt záloha nájemníka. Součet předpisů všech bytů se po měsících přenáší do Rodinných financí (Cash flow, řádek „Byty“). Prodaný byt: přidej předpis s částkou 0 od data, kdy se přestalo platit.</p>`
+      : `<p class="muted">Zatím žádný předpis. Opiš měsíční platbu z evidenčního listu od SVJ / správce.</p>`}
+    </section>`;
+  }
 
   function sekceVyuctovani(byt) {
     const seznam = data.vyuctovani.filter((v) => v.byt_id === byt.id).sort((a, b) => b.rok - a.rok || (a.od < b.od ? 1 : -1));

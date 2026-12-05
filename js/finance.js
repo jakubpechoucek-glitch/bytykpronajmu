@@ -270,6 +270,23 @@
     return out.sort((a, b) => poradi[a.uroven] - poradi[b.uroven]);
   }
 
+  // ------------------------------------------------------------ předpis záloh SVJ
+  // Předpisy bytu od nejstaršího; platný k datu = poslední s plati_od <= datum.
+  function predpisyBytu(predpisy, bytId) {
+    return (predpisy || []).filter((p) => p.byt_id === bytId).sort((a, b) => (a.plati_od < b.plati_od ? -1 : a.plati_od > b.plati_od ? 1 : 0));
+  }
+  function predpisKDatu(predpisy, bytId, datum) {
+    const den = String(datum).slice(0, 10);
+    let out = null;
+    for (const p of predpisyBytu(predpisy, bytId)) if (String(p.plati_od).slice(0, 10) <= den) out = p;
+    return out;
+  }
+  // Měsíční součet předpisů všech bytů platných k 1. dni měsíce (mesic = "YYYY-MM-01")
+  function predpisyMesic(predpisy, mesic) {
+    const byty = [...new Set((predpisy || []).map((p) => p.byt_id))];
+    return byty.reduce((s, b) => s + (Number(predpisKDatu(predpisy, b, mesic)?.celkem) || 0), 0);
+  }
+
   // ------------------------------------------------------------ formáty
   const nfKc = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 });
   function fmtKc(v) { return v === null || v === undefined || isNaN(v) ? "—" : nfKc.format(Math.round(v)) + " Kč"; }
@@ -292,7 +309,7 @@
   const Finance = {
     d, iso, roky, num, body, aktualniHodnota, hodnotaKDatu, cagr, xirr, tokyBytu, odpis,
     pronajmyBytu, aktivniPronajem, najemneBytu, souhrnBytu, rocniPrehled, portfolio,
-    vyvojHodnoty, upozorneni, fmtKc, fmtMil, fmtPct, fmtDatum, fmtMesic, MESICE, PASMA, pasmo,
+    vyvojHodnoty, upozorneni, predpisyBytu, predpisKDatu, predpisyMesic, fmtKc, fmtMil, fmtPct, fmtDatum, fmtMesic, MESICE, PASMA, pasmo,
   };
   root.Finance = Finance;
   if (typeof module !== "undefined") module.exports = Finance;

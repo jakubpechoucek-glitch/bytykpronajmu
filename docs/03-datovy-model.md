@@ -66,6 +66,22 @@ křivku hodnoty místo lineární interpolace.
 | `splatnost_den` | int | den v měsíci |
 | `ucet` | string | čí účet (jméno) |
 
+### Predpis (tabulka `predpisy`)
+
+Předpis záloh, které platí vlastník SVJ / správci domu (evidenční list). Jeden řádek = předpis
+platný od `plati_od` do začátku dalšího; byt prodán → řádek s `celkem` 0.
+
+| Atribut | Typ | Poznámka |
+|---|---|---|
+| `byt_id` | string | |
+| `plati_od` | date | |
+| `celkem` | number | měsíční platba celkem |
+| `fond_oprav` | number \| null | z toho fond oprav (nepřeúčtovává se nájemníkovi); služby = celkem − fond oprav |
+| `prijemce`, `ucet`, `vs`, `splatnost_den` | | údaje k platbě |
+| `dokument` | string | cesta k evidenčnímu listu v Dropboxu nebo URL |
+
+Součet předpisů všech bytů po měsících si načítá aplikace Rodinné finance (Cash flow, řádek „Byty“).
+
 ### Hypoteka
 
 `byt_id`, `vyse`, `splatka_mesic`, `sazba`, `fixace_let`, `konec_fixace`,

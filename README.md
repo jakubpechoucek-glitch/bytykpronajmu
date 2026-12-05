@@ -98,6 +98,7 @@ nepatří osobní údaje nájemníků ani vygenerovaný `import.sql` (`data/`,
 - [x] Tabulky `najem_trh`, `najem_navrhy`, `vyuctovani` a sloupce `k_prodeji`, `region_indexu` jsou v databázi (supabase/schema.sql)
 - [x] Měsíční stahování indexů z ČSÚ na GitHubu (Actions „Indexy z ČSÚ“) běží
 - [x] Zálohy u smluv a vyúčtování záloh s tiskem (docs/09) – po nasazení spustit nový `supabase/schema.sql`
+- [x] Předpis záloh SVJ u každého bytu (tabulka `predpisy`), porovnání se zálohou nájemníka, přenos do Rodinných financí – po nasazení spustit nový `supabase/schema.sql`
 - [ ] Projít po jednom Kbely, Chabry 2, Brandýs a převést starší vyúčtování z Excelů
 - [x] Inflační doložka u 2letých smluv, stránka Termíny, čtvrtletní data (docs/11) – po nasazení ověřit na ostrých datech
 - [x] Automatický odhad tržní ceny bytů z indexu ČSÚ od 1. 1. 2026 + pole Atlas cen v čtvrtletních datech (docs/12)

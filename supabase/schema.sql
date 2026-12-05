@@ -124,6 +124,24 @@ create table if not exists public.vyuctovani (
 );
 create index if not exists vyuctovani_byt_idx on public.vyuctovani(byt_id, rok);
 
+-- Předpis záloh, které platí vlastník SVJ / správci domu (evidenční list).
+-- Jeden řádek = předpis platný od daného data do začátku dalšího. Byt prodán / předpis
+-- skončil → řádek s částkou 0 od data, kdy se přestalo platit.
+create table if not exists public.predpisy (
+  id            bigint generated always as identity primary key,
+  byt_id        text not null references public.byty(id) on delete cascade on update cascade,
+  plati_od      date not null,
+  celkem        numeric(12,2) not null,   -- měsíční platba celkem
+  fond_oprav    numeric(12,2),            -- z toho fond oprav (dlouhodobá záloha) – nepřeúčtovává se nájemníkovi
+  prijemce      text,                     -- SVJ / správce
+  ucet          text,
+  vs            text,
+  splatnost_den int,
+  dokument      text,                     -- cesta k evidenčnímu listu v Dropboxu nebo URL
+  poznamka      text
+);
+create index if not exists predpisy_byt_idx on public.predpisy(byt_id, plati_od);
+
 -- Hypotéky
 create table if not exists public.hypoteky (
   id            bigint generated always as identity primary key,
@@ -182,6 +200,7 @@ alter table public.pronajmy enable row level security;
 alter table public.najemne  enable row level security;
 alter table public.hypoteky enable row level security;
 alter table public.vyuctovani enable row level security;
+alter table public.predpisy enable row level security;
 alter table public.inflace  enable row level security;
 alter table public.najem_trh    enable row level security;
 alter table public.najem_navrhy enable row level security;
@@ -194,7 +213,7 @@ begin
   create policy clen_cte on public.clenove
     for select to authenticated using (public.je_clen());
 
-  foreach t in array array['byty','odhady','pronajmy','najemne','hypoteky','inflace','vyuctovani','najem_trh','najem_navrhy'] loop
+  foreach t in array array['byty','odhady','pronajmy','najemne','hypoteky','inflace','vyuctovani','predpisy','najem_trh','najem_navrhy'] loop
     execute format('drop policy if exists rodina on public.%I', t);
     execute format(
       'create policy rodina on public.%I for all to authenticated

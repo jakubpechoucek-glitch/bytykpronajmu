@@ -19,6 +19,7 @@
     najem_trh:    { pk: ["id"], identity: true, volitelna: true },
     najem_navrhy: { pk: ["id"], identity: true, volitelna: true },
     vyuctovani: { pk: ["id"], identity: true, volitelna: true },
+    predpisy:   { pk: ["id"], identity: true, volitelna: true },
   };
 
   function bezIdentity(t, radek) {

@@ -76,6 +76,12 @@
           { typ: "den", nazev: "Ostatní náklady", cena: 61.5, dny: 365 },
         ] },
     ],
+    predpisy: [
+      { id: 1, byt_id: "vinohrady", plati_od: "2025-01-01", celkem: 4100, fond_oprav: 900, prijemce: "SVJ Ukázková 1", ucet: "123456789/0100", vs: "101", splatnost_den: 15 },
+      { id: 2, byt_id: "vinohrady", plati_od: "2027-01-01", celkem: 4450, fond_oprav: 1000, prijemce: "SVJ Ukázková 1", ucet: "123456789/0100", vs: "101", splatnost_den: 15, poznamka: "Nový evidenční list od ledna." },
+      { id: 3, byt_id: "holesovice", plati_od: "2026-01-01", celkem: 2950, fond_oprav: 380, prijemce: "SVJ Vzorová 22", splatnost_den: 15 },
+      { id: 4, byt_id: "ricany", plati_od: "2024-03-01", celkem: 2300, fond_oprav: 450, prijemce: "SVJ Říčany" },
+    ],
     hypoteky: [
       { id: 1, byt_id: "ricany", vyse: 2500000, splatka_mesic: 13800, sazba: 0.0489, fixace_let: 3, konec_fixace: "2027-02-20", splacena: false },
     ],

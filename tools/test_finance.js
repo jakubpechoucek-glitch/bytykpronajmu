@@ -41,3 +41,19 @@ const u = F.upozorneni(data, "2023-11-01");
 assert.ok(u.some((x) => /končí/.test(x.text)));
 
 console.log("finance: OK");
+
+// předpis záloh SVJ: platný k datu, součet za měsíc, ukončení nulovým předpisem
+{
+  const pr = [
+    { byt_id: "a", plati_od: "2023-01-01", celkem: 1000 },
+    { byt_id: "a", plati_od: "2027-01-01", celkem: 1200 },
+    { byt_id: "b", plati_od: "2026-01-01", celkem: 500 },
+    { byt_id: "b", plati_od: "2027-03-01", celkem: 0 },
+  ];
+  assert.strictEqual(F.predpisKDatu(pr, "a", "2022-12-31"), null);
+  assert.strictEqual(F.predpisKDatu(pr, "a", "2026-12-01").celkem, 1000);
+  assert.strictEqual(F.predpisKDatu(pr, "a", "2027-01-01").celkem, 1200);
+  assert.strictEqual(F.predpisyMesic(pr, "2025-06-01"), 1000);
+  assert.strictEqual(F.predpisyMesic(pr, "2027-02-01"), 1700);
+  assert.strictEqual(F.predpisyMesic(pr, "2027-03-01"), 1200);
+}
