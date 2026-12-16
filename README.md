@@ -16,7 +16,10 @@ k jednorázovému importu, dál se vše eviduje a upravuje přímo na webu.
 2. **Detail bytu** – samostatná záložka pro každý byt: základní údaje, historie
    pronájmů, hypotéka, odkazy (mapa, fotogalerie, smlouvy) a finanční ukazatele
    s grafy.
-3. **Finance** – výpočty, které dnes žijí v pomocných listech Excelu
+3. **Daň z příjmů** – podklady pro přílohu č. 2 DPFO za zvolený rok: příjmy z nájmů,
+   výdaje (odpisy dopočtené, ostatní zadávané), srovnání skutečných výdajů s paušálem 30 %,
+   výdaje OSVČ a ostatní příjmy, orientační základ daně.
+4. **Finance** – výpočty, které dnes žijí v pomocných listech Excelu
    (CAGR, yield nominální/reálný, IRR, daňové odpisy).
 
 ## Byty v portfoliu
@@ -49,7 +52,7 @@ k jednorázovému importu, dál se vše eviduje a upravuje přímo na webu.
 ## Struktura
 
 ```
-index.html            aplikace (přehled · detail bytu · finance)
+index.html            aplikace (přehled · detail bytu · finance · daň z příjmů), boční menu
 css/app.css
 js/finance.js         výpočty (CAGR, yield, XIRR, odpisy, upozornění) – bez DOM
 js/najem.js           podklad pro nový nájem (inflace, trh, návrh) – bez DOM
@@ -61,6 +64,7 @@ js/data.js            úložiště: Supabase, nebo paměť (?demo)
 js/demo-data.js       smyšlená ukázková data
 js/app.js             obrazovky a editace
 supabase/schema.sql   tabulky + pravidla přístupu (RLS)
+supabase/danove_polozky_2025.sql  jednorázový import výdajů za 2025 z Excelu
 tools/import_excel.py import Excelu → SQL (výstup necommitovat)
 tools/test_finance.js testy výpočtů: node tools/test_finance.js
 tools/test_najem.js   testy podkladu nájmu: node tools/test_najem.js

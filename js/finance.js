@@ -112,6 +112,58 @@
     return pronajmyBytu(byt, pronajmy).find((p) => d(p.od) <= t && (!p.do || d(p.do) >= t)) || null;
   }
 
+  // ------------------------------------------------------------ daň z příjmů
+  // Podklady pro DPFO za kalendářní rok: příjmy z nájmu (§ 9), výdaje (skutečné vs. paušál 30 %),
+  // výdaje OSVČ (§ 7), ostatní příjmy (§ 8) a orientační základ daně. Slevy ani nezdanitelné části se nepočítají.
+  const DRUHY_POLOZEK = {
+    naklad_najem: "Výdaje z nájmu (§ 9)",
+    naklad_osvc: "Výdaje OSVČ (§ 7)",
+    prijem_8: "Příjem z kapitálového majetku (§ 8)",
+  };
+  const PAUSAL_NAJEM = { sazba: 0.3, strop: 600000 };
+  const SAZBA_DANE = 0.15;
+
+  function danRok(data, rok, byty) {
+    const seznam = byty || data.byty;
+    const najem = seznam.map((b) => {
+      const mesice = Array(12).fill(null);
+      for (const n of data.najemne || []) {
+        if (n.byt_id !== b.id) continue;
+        const t = d(n.mesic);
+        if (t.getUTCFullYear() === rok) mesice[t.getUTCMonth()] = (mesice[t.getUTCMonth()] || 0) + num(n.castka);
+      }
+      return { byt: b, mesice, suma: mesice.reduce((s, x) => s + (x || 0), 0) };
+    });
+    const prijmy = najem.reduce((s, x) => s + x.suma, 0);
+    const odpisy = seznam.map((b) => ({ byt: b, castka: odpis(b, rok) })).filter((x) => x.castka > 0);
+    const polozky = (druh) => (data.danove_polozky || []).filter((p) => p.rok === rok && p.druh === druh)
+      .sort((a, b) => (a.byt_id || "").localeCompare(b.byt_id || "") || a.id - b.id);
+    const nakladNajem = polozky("naklad_najem");
+    const nakladOsvc = polozky("naklad_osvc");
+    const prijem8 = polozky("prijem_8");
+    const sum = (a) => a.reduce((s, p) => s + num(p.castka), 0);
+    const sumOdpisy = odpisy.reduce((s, x) => s + x.castka, 0);
+    const skutecne = sumOdpisy + sum(nakladNajem);
+    const pausal = Math.min(prijmy * PAUSAL_NAJEM.sazba, PAUSAL_NAJEM.strop);
+    return {
+      rok, najem, prijmy, odpisy, sumOdpisy, nakladNajem, sumNakladNajem: sum(nakladNajem),
+      skutecne, pausal, ziskSkutecne: prijmy - skutecne, ziskPausal: prijmy - pausal,
+      vyhodnejsi: skutecne > pausal ? "skutecne" : "pausal",
+      nakladOsvc, sumOsvc: sum(nakladOsvc), prijem8, sumPrijem8: sum(prijem8),
+    };
+  }
+
+  // Orientační základ a daň; `varianta` = "skutecne" | "pausal"
+  function danZaklad(dan, varianta) {
+    const r39 = varianta === "pausal" ? dan.ziskPausal : dan.ziskSkutecne;
+    const r37 = -dan.sumOsvc;
+    const r38 = dan.sumPrijem8;
+    const r41 = r37 + r38 + r39;
+    const zaklad = Math.max(0, r41);
+    const zaokrouhleny = Math.floor(zaklad / 100) * 100;
+    return { r37, r38, r39, r41, zaklad: zaokrouhleny, dan: Math.ceil(zaokrouhleny * SAZBA_DANE) };
+  }
+
   // ------------------------------------------------------------ souhrn bytu
   function souhrnBytu(byt, data, dnes) {
     const P = num(byt.porizeni_cena);
@@ -309,7 +361,7 @@
   const Finance = {
     d, iso, roky, num, body, aktualniHodnota, hodnotaKDatu, cagr, xirr, tokyBytu, odpis,
     pronajmyBytu, aktivniPronajem, najemneBytu, souhrnBytu, rocniPrehled, portfolio,
-    vyvojHodnoty, upozorneni, predpisyBytu, predpisKDatu, predpisyMesic, fmtKc, fmtMil, fmtPct, fmtDatum, fmtMesic, MESICE, PASMA, pasmo,
+    vyvojHodnoty, upozorneni, predpisyBytu, predpisKDatu, predpisyMesic, danRok, danZaklad, DRUHY_POLOZEK, PAUSAL_NAJEM, SAZBA_DANE, fmtKc, fmtMil, fmtPct, fmtDatum, fmtMesic, MESICE, PASMA, pasmo,
   };
   root.Finance = Finance;
   if (typeof module !== "undefined") module.exports = Finance;

@@ -40,6 +40,31 @@ blizko(r2021.yieldReal, 1.06 / 1.038 - 1);
 const u = F.upozorneni(data, "2023-11-01");
 assert.ok(u.some((x) => /končí/.test(x.text)));
 
+// daň: příjmy z nájmu, skutečné výdaje vs. paušál, základ
+{
+  const b = { id: "x", porizeni_datum: "2020-01-01", porizeni_cena: 1000000 };
+  const najem = [];
+  for (let m = 1; m <= 12; m++) najem.push({ byt_id: "x", mesic: `2025-${String(m).padStart(2, "0")}-01`, castka: 10000 });
+  najem.push({ byt_id: "x", mesic: "2024-12-01", castka: 99999 }); // jiný rok se nepočítá
+  const dd = { byty: [b], najemne: najem, danove_polozky: [
+    { id: 1, rok: 2025, druh: "naklad_najem", castka: 6000 },
+    { id: 2, rok: 2025, druh: "naklad_osvc", castka: 1000 },
+    { id: 3, rok: 2025, druh: "prijem_8", castka: 5000 },
+    { id: 4, rok: 2024, druh: "naklad_najem", castka: 777 },
+  ] };
+  const r = F.danRok(dd, 2025);
+  assert.strictEqual(r.prijmy, 120000);
+  assert.strictEqual(r.sumOdpisy, 34000);
+  assert.strictEqual(r.skutecne, 40000);
+  assert.strictEqual(r.pausal, 36000);
+  assert.strictEqual(r.vyhodnejsi, "skutecne");
+  const z = F.danZaklad(r, "skutecne");
+  assert.strictEqual(z.r41, -1000 + 5000 + 80000);
+  assert.strictEqual(z.zaklad, 84000);
+  assert.strictEqual(z.dan, 12600);
+  assert.strictEqual(F.danRok({ byty: [b], najemne: [{ byt_id: "x", mesic: "2025-01-01", castka: 5e6 }] }, 2025).pausal, 600000);
+}
+
 console.log("finance: OK");
 
 // předpis záloh SVJ: platný k datu, součet za měsíc, ukončení nulovým předpisem

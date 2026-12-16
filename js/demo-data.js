@@ -82,6 +82,13 @@
       { id: 3, byt_id: "holesovice", plati_od: "2026-01-01", celkem: 2950, fond_oprav: 380, prijemce: "SVJ Vzorová 22", splatnost_den: 15 },
       { id: 4, byt_id: "ricany", plati_od: "2024-03-01", celkem: 2300, fond_oprav: 450, prijemce: "SVJ Říčany" },
     ],
+    danove_polozky: [
+      { id: 1, rok: 2025, druh: "naklad_najem", byt_id: "vinohrady", popis: "Pojištění bytu", castka: 2400 },
+      { id: 2, rok: 2025, druh: "naklad_najem", byt_id: "vinohrady", popis: "Daň z nemovitých věcí", castka: 3100 },
+      { id: 3, rok: 2025, druh: "naklad_najem", byt_id: "holesovice", popis: "Nová kuchyňská linka", castka: 68000 },
+      { id: 4, rok: 2025, druh: "naklad_osvc", byt_id: null, popis: "Notebook", castka: 32000 },
+      { id: 5, rok: 2025, druh: "prijem_8", byt_id: null, popis: "Dodanění životního pojištění", castka: 41000 },
+    ],
     hypoteky: [
       { id: 1, byt_id: "ricany", vyse: 2500000, splatka_mesic: 13800, sazba: 0.0489, fixace_let: 3, konec_fixace: "2027-02-20", splacena: false },
     ],

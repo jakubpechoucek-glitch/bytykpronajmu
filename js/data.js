@@ -1,6 +1,6 @@
 // Datová vrstva: Supabase (ostrá data za přihlášením) nebo paměť (?demo).
 // Rozhraní obou úložišť:
-//   nacti()                  → { byty, odhady, pronajmy, najemne, hypoteky, inflace, najem_trh, najem_navrhy }
+//   nacti()                  → { byty, odhady, pronajmy, najemne, hypoteky, inflace, najem_trh, najem_navrhy, vyuctovani, predpisy, danove_polozky }
 //   uloz(tabulka, radek, puvodni) → uložený řádek (puvodni = null → nový záznam)
 //   smaz(tabulka, radek)
 (function (root) {
@@ -20,6 +20,7 @@
     najem_navrhy: { pk: ["id"], identity: true, volitelna: true },
     vyuctovani: { pk: ["id"], identity: true, volitelna: true },
     predpisy:   { pk: ["id"], identity: true, volitelna: true },
+    danove_polozky: { pk: ["id"], identity: true, volitelna: true },
   };
 
   function bezIdentity(t, radek) {

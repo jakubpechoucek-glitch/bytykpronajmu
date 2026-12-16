@@ -186,6 +186,19 @@ create table if not exists public.najem_navrhy (
   schvaleno timestamptz
 );
 
+-- Podklady pro daň z příjmů: výdaje z nájmu (§ 9), výdaje OSVČ (§ 7), příjmy z kapitálového majetku (§ 8)
+-- Příjmy z nájmu se berou z tabulky najemne, odpisy se dopočítají z bytů.
+create table if not exists public.danove_polozky (
+  id     bigint generated always as identity primary key,
+  rok    int  not null,
+  druh   text not null check (druh in ('naklad_najem','naklad_osvc','prijem_8')),
+  byt_id text references public.byty(id) on delete set null on update cascade,  -- prázdné = společné / mimo byt
+  popis  text not null,
+  castka numeric(14,2) not null,
+  poznamka text
+);
+create index if not exists danove_polozky_rok_idx on public.danove_polozky(rok);
+
 create index if not exists odhady_byt_idx   on public.odhady(byt_id, datum);
 create index if not exists pronajmy_byt_idx on public.pronajmy(byt_id, od);
 create index if not exists hypoteky_byt_idx on public.hypoteky(byt_id);
@@ -204,6 +217,7 @@ alter table public.predpisy enable row level security;
 alter table public.inflace  enable row level security;
 alter table public.najem_trh    enable row level security;
 alter table public.najem_navrhy enable row level security;
+alter table public.danove_polozky enable row level security;
 
 do $$
 declare t text;
@@ -213,7 +227,7 @@ begin
   create policy clen_cte on public.clenove
     for select to authenticated using (public.je_clen());
 
-  foreach t in array array['byty','odhady','pronajmy','najemne','hypoteky','inflace','vyuctovani','predpisy','najem_trh','najem_navrhy'] loop
+  foreach t in array array['byty','odhady','pronajmy','najemne','hypoteky','inflace','vyuctovani','predpisy','najem_trh','najem_navrhy','danove_polozky'] loop
     execute format('drop policy if exists rodina on public.%I', t);
     execute format(
       'create policy rodina on public.%I for all to authenticated
