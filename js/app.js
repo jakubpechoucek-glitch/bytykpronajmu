@@ -55,6 +55,8 @@
     const h = location.hash.replace(/^#\/?/, "");
     const [cesta, param] = h.split("/");
     vykresliNav(cesta === "byt" ? param : cesta || "prehled");
+    $("#side").classList.remove("otevreno");
+    $("#menu-btn").setAttribute("aria-expanded", "false");
     const main = $("#main");
     if (cesta === "byt") {
       const byt = data.byty.find((b) => b.id === decodeURIComponent(param || ""));
@@ -62,6 +64,8 @@
       main.innerHTML = `<p>Byt nenalezen. <a href="#/">Zpět na přehled</a></p>`;
     } else if (cesta === "finance") {
       vykresliFinance(main);
+    } else if (cesta === "dan") {
+      vykresliDan(main, param);
     } else {
       vykresliPrehled(main);
     }
@@ -69,10 +73,22 @@
   }
 
   function vykresliNav(aktivni) {
-    const odkazy = [["prehled", "#/", "Přehled"], ...serazeneByty().map((b) => [b.id, `#/byt/${encodeURIComponent(b.id)}`, b.nazev]), ["finance", "#/finance", "Finance"]];
-    $("#nav").innerHTML = odkazy.map(([id, href, txt]) => `<a href="${href}" class="${id === aktivni ? "on" : ""}">${esc(txt)}</a>`).join("");
-    const on = $("#nav .on");
-    if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const odkaz = (id, href, txt) => `<a href="${href}" class="${id === aktivni ? "on" : ""}">${esc(txt)}</a>`;
+    $("#nav").innerHTML = [
+      odkaz("prehled", "#/", "Přehled"),
+      `<div class="skupina">Byty</div>`,
+      ...serazeneByty().map((b) => odkaz(b.id, `#/byt/${encodeURIComponent(b.id)}`, b.nazev)),
+      `<div class="skupina">Ekonomika</div>`,
+      odkaz("finance", "#/finance", "Finance"),
+      odkaz("dan", "#/dan", "Daň z příjmů"),
+    ].join("");
+  }
+
+  function zapniMenu() {
+    $("#menu-btn").onclick = () => {
+      const otevreno = $("#side").classList.toggle("otevreno");
+      $("#menu-btn").setAttribute("aria-expanded", String(otevreno));
+    };
   }
 
   // ============================================================== nápověda k ukazatelům
@@ -240,6 +256,12 @@
       { k: "splacena", l: "Splacená", t: "bool" },
       { k: "poznamka", l: "Poznámka", t: "area", wide: true },
     ],
+    danPolozka: [
+      { k: "popis", l: "Popis", t: "text", req: true, wide: true },
+      { k: "castka", l: "Částka [Kč]", t: "num", req: true },
+      { k: "byt_id", l: "Byt", t: "select", moznosti: () => [["", "— společné / mimo byt —"], ...serazeneByty().map((b) => [b.id, b.nazev])] },
+      { k: "poznamka", l: "Poznámka", t: "area", wide: true },
+    ],
     inflace: [
       { k: "rok", l: "Rok", t: "int", req: true },
       { k: "mira", l: "Průměrná roční inflace [%]", t: "pct", req: true },
@@ -259,7 +281,7 @@
     const id = `f-${p.k}`;
     const val = v ?? p.def ?? "";
     let input;
-    if (p.t === "select") input = `<select id="${id}" name="${p.k}">${p.moznosti.map(([h, t]) => `<option value="${esc(h)}" ${String(val) === h ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+    if (p.t === "select") input = `<select id="${id}" name="${p.k}">${(typeof p.moznosti === "function" ? p.moznosti() : p.moznosti).map(([h, t]) => `<option value="${esc(h)}" ${String(val) === h ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (p.t === "area") input = `<textarea id="${id}" name="${p.k}">${esc(val)}</textarea>`;
     else if (p.t === "bool") return `<div class="f ${p.wide ? "wide" : ""}"><label class="check"><input type="checkbox" id="${id}" name="${p.k}" ${val ? "checked" : ""}> ${p.l}</label></div>`;
     else if (p.t === "date") input = `<input type="date" id="${id}" name="${p.k}" value="${esc(val ? String(val).slice(0, 10) : "")}" ${p.req ? "required" : ""}>`;
@@ -816,6 +838,135 @@
     }));
   }
 
+  // ============================================================== daň z příjmů
+  const DAN_DRUHY = {
+    naklad_najem: { titulek: "Výdaje z nájmu (§ 9)", novy: "Nový výdaj", popis: "Pojištění, daň z nemovitostí, opravy, vybavení… Odpisy se přidávají automaticky." },
+    naklad_osvc: { titulek: "Výdaje OSVČ (§ 7)", novy: "Nový výdaj", popis: "Vstupuje do ř. 102 přílohy č. 1 (základ z § 7 bude záporný = ztráta)." },
+    prijem_8: { titulek: "Ostatní příjmy (§ 8 – kapitálový majetek)", novy: "Nový příjem", popis: "Např. dodanění životního pojištění, zisky z cenných papírů. Vstupuje do ř. 38." },
+  };
+
+  function upravitDanPolozku(druh, rok, zaznam) {
+    formular({
+      titulek: zaznam ? "Upravit položku" : `${DAN_DRUHY[druh].novy} ${rok}`,
+      pole: POLE.danPolozka,
+      hodnoty: zaznam || {},
+      ulozit: (v) => uloziste.uloz("danove_polozky", { ...v, rok, druh }, zaznam),
+      smazat: zaznam ? () => uloziste.smaz("danove_polozky", zaznam) : null,
+    });
+  }
+
+  function vykresliDan(main, param) {
+    const letos = F.d(dnes()).getUTCFullYear();
+    const roky = [letos];
+    for (const x of [...data.najemne.map((n) => F.d(n.mesic).getUTCFullYear()), ...data.danove_polozky.map((p) => p.rok)]) if (!roky.includes(x)) roky.push(x);
+    roky.sort((a, b) => b - a);
+    const rok = roky.includes(Number(param)) ? Number(param) : roky.includes(letos - 1) && F.d(dnes()).getUTCMonth() < 6 ? letos - 1 : letos;
+    const byty = serazeneByty();
+    const dan = F.danRok(data, rok, byty);
+    const zS = F.danZaklad(dan, "skutecne"), zP = F.danZaklad(dan, "pausal");
+    const nazevBytu = (id) => (data.byty.find((b) => b.id === id) || {}).nazev || "";
+    const chybiTabulka = (data.chybejici || []).includes("danove_polozky");
+    const kc = (v) => F.fmtKc(v);
+    const vyh = dan.vyhodnejsi;
+    const rozdil = Math.abs(dan.skutecne - dan.pausal);
+
+    const tabulkaPolozek = (druh, seznam, vcetneOdpisu = false) => {
+      const radky = [
+        ...(vcetneOdpisu ? dan.odpisy.map((o) => `<tr><td>Odpisy – <a href="#/byt/${encodeURIComponent(o.byt.id)}">${esc(o.byt.nazev)}</a> <span class="muted">(dopočteno)</span></td><td class="dim">${esc(o.byt.nazev)}</td><td class="num">${kc(o.castka)}</td><td></td></tr>`) : []),
+        ...seznam.map((p) => `<tr><td>${esc(p.popis)}${p.poznamka ? ` <span class="muted">· ${esc(p.poznamka)}</span>` : ""}</td><td class="dim">${esc(nazevBytu(p.byt_id))}</td><td class="num">${kc(Number(p.castka))}</td><td class="num"><button class="icon-btn" data-polozka="${p.id}" title="Upravit">✎</button></td></tr>`),
+      ];
+      const celkem = seznam.reduce((x, p) => x + Number(p.castka), 0) + (vcetneOdpisu ? dan.sumOdpisy : 0);
+      return `<section class="card">
+        <div class="card-head"><h2>${DAN_DRUHY[druh].titulek}</h2><button class="btn small" data-novy="${druh}"${chybiTabulka ? " disabled" : ""}>+ ${DAN_DRUHY[druh].novy}</button></div>
+        ${radky.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Popis</th><th>Byt</th><th class="num">Částka</th><th></th></tr></thead><tbody>${radky.join("")}</tbody>
+          <tfoot><tr><td>Celkem</td><td></td><td class="num">${kc(celkem)}</td><td></td></tr></tfoot></table></div>` : `<p class="muted">Za rok ${rok} zatím nic.</p>`}
+        <p class="note">${DAN_DRUHY[druh].popis}</p>
+      </section>`;
+    };
+
+    const hlavaBytu = (b) => `<td><a href="#/byt/${encodeURIComponent(b.id)}">${esc(b.nazev)}</a></td>`;
+    main.innerHTML = `
+      <div class="page-head">
+        <div><h1>Daň z příjmů</h1><p class="sub">Podklady pro daňové přiznání (DPFO) za kalendářní rok ${rok}. Příloha č. 2 – příjmy z nájmu (§ 9).</p></div>
+        <label class="rok-vyber">Rok <select id="dan-rok">${roky.map((r) => `<option ${r === rok ? "selected" : ""}>${r}</option>`).join("")}</select></label>
+      </div>
+      ${chybiTabulka ? `<section class="card"><p class="err">V databázi chybí tabulka <b>danove_polozky</b>. Spusť v Supabase (SQL Editor) znovu <code>supabase/schema.sql</code>; výdaje a ostatní příjmy se do té doby nedají ukládat.</p></section>` : ""}
+
+      <div class="kpis">
+        <div class="kpi hero"><div class="l">Příjmy z nájmu</div><div class="v">${kc(dan.prijmy)}</div><div class="s">ř. 201 / 201a přílohy č. 2</div></div>
+        <div class="kpi"><div class="l">Skutečné výdaje</div><div class="v">${kc(dan.skutecne)}</div><div class="s">z toho odpisy ${kc(dan.sumOdpisy)}</div></div>
+        <div class="kpi"><div class="l">Paušál 30 %</div><div class="v">${kc(dan.pausal)}</div><div class="s">strop ${kc(F.PAUSAL_NAJEM.strop)}</div></div>
+        <div class="kpi"><div class="l">Výhodnější</div><div class="v">${vyh === "skutecne" ? "Skutečné výdaje" : "Paušál"}</div><div class="s">o ${kc(rozdil)} nižší základ daně</div></div>
+      </div>
+
+      <section class="card">
+        <h2>Příloha č. 2 – oddíl 1 (příjmy z nájmu, § 9)</h2>
+        <div class="varianty">
+          <div class="varianta ${vyh === "skutecne" ? "vyhodnejsi" : ""}">
+            <h3>Skutečné výdaje ${vyh === "skutecne" ? '<span class="badge ok">výhodnější</span>' : ""}</h3>
+            <dl>
+              <dt>Políčko „Uplatňuji výdaje procentem“</dt><dd>nezaškrtnout</dd>
+              <dt>201 Příjmy podle § 9 celkem</dt><dd>${kc(dan.prijmy)}</dd>
+              <dt>201a z toho z nájmu nemovitých věcí</dt><dd>${kc(dan.prijmy)}</dd>
+              <dt>202 Výdaje podle § 9</dt><dd>${kc(dan.skutecne)}</dd>
+              <dt class="vysl">203 / 206 Dílčí základ daně</dt><dd class="vysl">${kc(dan.ziskSkutecne)}</dd>
+            </dl>
+          </div>
+          <div class="varianta ${vyh === "pausal" ? "vyhodnejsi" : ""}">
+            <h3>Paušál 30 % ${vyh === "pausal" ? '<span class="badge ok">výhodnější</span>' : ""}</h3>
+            <dl>
+              <dt>Políčko „Uplatňuji výdaje procentem“</dt><dd>zaškrtnout</dd>
+              <dt>201 Příjmy podle § 9 celkem</dt><dd>${kc(dan.prijmy)}</dd>
+              <dt>201a z toho z nájmu nemovitých věcí</dt><dd>${kc(dan.prijmy)}</dd>
+              <dt>202 Výdaje (30 %, max. ${kc(F.PAUSAL_NAJEM.strop)})</dt><dd>${kc(dan.pausal)}</dd>
+              <dt class="vysl">203 / 206 Dílčí základ daně</dt><dd class="vysl">${kc(dan.ziskPausal)}</dd>
+            </dl>
+          </div>
+        </div>
+        <p class="note">Při paušálu nejde uplatnit žádné skutečné výdaje ani odpisy. Částky v přiznání se uvádějí v celých Kč. Příjmy se berou z měsíčního nájemného u bytů (tabulka níže), odpisy z pořizovací ceny bytů.</p>
+      </section>
+
+      <section class="card">
+        <h2>Příjmy z nájmu po měsících – ${rok}</h2>
+        <div class="scroll"><table class="tbl grid-prijmy">
+          <thead><tr><th>Byt</th>${F.MESICE.map((_, i) => `<th class="num">${i + 1}.</th>`).join("")}<th class="num">Celkem</th></tr></thead>
+          <tbody>${dan.najem.map((n) => `<tr>${hlavaBytu(n.byt)}${n.mesice.map((x) => `<td class="num">${x === null ? '<span class="muted">·</span>' : F.fmtKc(x).replace(" Kč", "")}</td>`).join("")}<td class="num"><b>${kc(n.suma)}</b></td></tr>`).join("")}</tbody>
+          <tfoot><tr><td>Celkem</td>${F.MESICE.map((_, i) => `<td class="num">${F.fmtKc(dan.najem.reduce((x, n) => x + (n.mesice[i] || 0), 0)).replace(" Kč", "")}</td>`).join("")}<td class="num">${kc(dan.prijmy)}</td></tr></tfoot>
+        </table></div>
+        <p class="note">Nájemné se upravuje v detailu bytu (měsíční tabulka). Tečka = nic nezapsáno.</p>
+      </section>
+
+      ${tabulkaPolozek("naklad_najem", dan.nakladNajem, true)}
+      ${tabulkaPolozek("naklad_osvc", dan.nakladOsvc)}
+      ${tabulkaPolozek("prijem_8", dan.prijem8)}
+
+      <section class="card">
+        <h2>Orientační základ daně</h2>
+        <div class="scroll"><table class="tbl">
+          <thead><tr><th>Řádek</th><th>Význam</th><th class="num">Skutečné výdaje</th><th class="num">Paušál 30 %</th></tr></thead>
+          <tbody>
+            <tr class="radek-prilohy"><td>37</td><td>Dílčí základ z § 7 (samostatná činnost) – ${kc(0)} příjmů − výdaje OSVČ</td><td class="num">${kc(zS.r37)}</td><td class="num">${kc(zP.r37)}</td></tr>
+            <tr class="radek-prilohy"><td>38</td><td>Dílčí základ z § 8 (kapitálový majetek)</td><td class="num">${kc(zS.r38)}</td><td class="num">${kc(zP.r38)}</td></tr>
+            <tr class="radek-prilohy"><td>39</td><td>Dílčí základ z nájmu (§ 9)</td><td class="num">${kc(zS.r39)}</td><td class="num">${kc(zP.r39)}</td></tr>
+            <tr class="radek-prilohy"><td>41</td><td>Úhrn řádků 37 + 38 + 39</td><td class="num">${kc(zS.r41)}</td><td class="num">${kc(zP.r41)}</td></tr>
+          </tbody>
+          <tfoot>
+            <tr><td></td><td>Základ daně zaokrouhlený na stovky dolů (bez nezdanitelných částí)</td><td class="num">${kc(zS.zaklad)}</td><td class="num">${kc(zP.zaklad)}</td></tr>
+            <tr><td></td><td>Daň ${Math.round(F.SAZBA_DANE * 100)} % (před slevami)</td><td class="num">${kc(zS.dan)}</td><td class="num">${kc(zP.dan)}</td></tr>
+          </tfoot>
+        </table></div>
+        <p class="note">Jen orientační: neodečítá penzijko, životní pojištění ani slevy a daňové zvýhodnění na děti, nepočítá ztrátu z minulých let a ani případnou 23% sazbu u vysokých příjmů. Příjmy z § 7 se zatím nevedou (předpokládá se 0 Kč, tj. jen výdaje).</p>
+      </section>`;
+
+    $("#dan-rok").onchange = (e) => (location.hash = `#/dan/${e.target.value}`);
+    $$("[data-novy]", main).forEach((b) => (b.onclick = () => upravitDanPolozku(b.dataset.novy, rok, null)));
+    $$("[data-polozka]", main).forEach((b) => (b.onclick = () => {
+      const z = data.danove_polozky.find((p) => String(p.id) === b.dataset.polozka);
+      if (z) upravitDanPolozku(z.druh, rok, z);
+    }));
+  }
+
   zapniNapovedu();
+  zapniMenu();
   start();
 })();

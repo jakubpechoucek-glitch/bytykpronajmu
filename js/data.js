@@ -1,6 +1,6 @@
 // Datová vrstva: Supabase (ostrá data za přihlášením) nebo paměť (?demo).
 // Rozhraní obou úložišť:
-//   nacti()                  → { byty, odhady, pronajmy, najemne, hypoteky, inflace }
+//   nacti()                  → { byty, odhady, pronajmy, najemne, hypoteky, inflace, danove_polozky }
 //   uloz(tabulka, radek, puvodni) → uložený řádek (puvodni = null → nový záznam)
 //   smaz(tabulka, radek)
 (function (root) {
@@ -14,6 +14,7 @@
     najemne:  { pk: ["byt_id", "mesic"] },
     hypoteky: { pk: ["id"], identity: true },
     inflace:  { pk: ["rok"] },
+    danove_polozky: { pk: ["id"], identity: true, volitelna: true },
   };
 
   function bezIdentity(t, radek) {
@@ -30,8 +31,11 @@
       ostra: true,
       async nacti() {
         const out = {};
+        out.chybejici = [];
         await Promise.all(Object.keys(TABULKY).map(async (t) => {
           const { data, error } = await client.from(t).select("*");
+          // volitelná tabulka, která v databázi ještě není (nespuštěný schema.sql), nesmí shodit celou aplikaci
+          if (error && TABULKY[t].volitelna) { out[t] = []; out.chybejici.push(t); return; }
           chyba(error);
           out[t] = data;
         }));

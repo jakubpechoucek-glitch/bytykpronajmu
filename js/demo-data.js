@@ -47,6 +47,13 @@
       { id: 7, byt_id: "ricany", najemce: "Nájemce G", od: "2024-05-01", do: "2027-04-30", najem_mesic: 17000, kauce: 34000, splatnost_den: 25 },
     ],
     najemne,
+    danove_polozky: [
+      { id: 1, rok: 2025, druh: "naklad_najem", byt_id: "vinohrady", popis: "Pojištění bytu", castka: 2400 },
+      { id: 2, rok: 2025, druh: "naklad_najem", byt_id: "vinohrady", popis: "Daň z nemovitých věcí", castka: 3100 },
+      { id: 3, rok: 2025, druh: "naklad_najem", byt_id: "holesovice", popis: "Nová kuchyňská linka", castka: 68000 },
+      { id: 4, rok: 2025, druh: "naklad_osvc", byt_id: null, popis: "Notebook", castka: 32000 },
+      { id: 5, rok: 2025, druh: "prijem_8", byt_id: null, popis: "Dodanění životního pojištění", castka: 41000 },
+    ],
     hypoteky: [
       { id: 1, byt_id: "ricany", vyse: 2500000, splatka_mesic: 13800, sazba: 0.0489, fixace_let: 3, konec_fixace: "2027-02-20", splacena: false },
     ],
