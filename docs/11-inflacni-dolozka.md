@@ -15,10 +15,11 @@ Znění jsem ověřil u smlouvy Karlín 2025–2026. Že mají stejné znění i
   od 1. 6. 2026 → 1. 6. 2027). Smlouva říká „první kalendářní rok“, u smluv začínajících
   uprostřed roku proto datum ověř a případně zadej ručně.
 - Zvýšení se hlídá jen do konce smlouvy: smlouva na 2 roky má jedno možné zvýšení.
-- **Vnitřní termíny** (smlouva žádné nezná; rozhodnuto 17. 11. 2026): *začít řešit* a upozornit
-  **60 dní** před datem zvýšení, *odeslat oznámení / dodatek* nejpozději **30 dní** před ním
-  (zvýšení k 1. 1. 2027: řešit od 2. 11., odeslat do 2. 12.). Čísla jsou konstanty
-  `DNI_ZACIT` a `DNI_ODESLAT` v `js/najem.js`.
+- **Vnitřní termíny** (smlouva žádné nezná; rozhodnuto 17. 11. 2026, upozornění prodlouženo
+  z 60 dní na 3 měsíce 31. 12. 2026): *začít řešit* a upozornit **3 měsíce** před datem zvýšení
+  u každého bytu, *odeslat oznámení / dodatek* nejpozději **30 dní** před ním
+  (zvýšení k 1. 1. 2028: řešit od 1. 10. 2027, odeslat do 2. 12. 2027). Čísla jsou konstanty
+  `MESICE_ZACIT` a `DNI_ODESLAT` v `js/najem.js`.
 - Termín je **vyřešený**, když k datu zvýšení existuje schválený nebo odeslaný návrh, nebo
   už platí dodatek od tohoto data. Nechceš-li zvyšovat, zapiš návrh se stejnou částkou jako
   nynější nájem a schval ho.

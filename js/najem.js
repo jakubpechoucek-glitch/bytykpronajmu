@@ -67,9 +67,14 @@
   // Doložka (čl. 4.5): nájem je pevný první rok; po každém dalším roce může pronajímatel
   // zvýšit nájem o inflaci. Změna se dělá číselným dodatkem podepsaným oběma stranami.
   // Smlouva lhůtu pro oznámení nezná – níže jsou vnitřní pravidla aplikace:
-  const DNI_ZACIT = 60;   // tolik dní před datem zvýšení se začne řešit (upozornění)
+  const MESICE_ZACIT = 3; // tolik měsíců před datem zvýšení se začne řešit (upozornění, u všech bytů)
   const DNI_ODESLAT = 30; // tolik dní před datem zvýšení má být oznámení / dodatek odeslán
   const pridejDny = (dt, n) => new Date(dt.getTime() + n * DEN);
+  // o n kalendářních měsíců dřív (1. 1. − 3 = 1. 10.; 31. 5. − 3 = 28. 2.)
+  function minusMesice(dt, n) {
+    const y = dt.getUTCFullYear(), m = dt.getUTCMonth() - n;
+    return new Date(Date.UTC(y, m, Math.min(dt.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate())));
+  }
   // zvýšení o 1 rok od začátku smlouvy (29. 2. → 28. 2.)
   function plusRok(dt) {
     const y = dt.getUTCFullYear() + 1, m = dt.getUTCMonth();
@@ -85,7 +90,7 @@
     if (p.do && datum > F.d(p.do)) return null; // do konce smlouvy už zvýšení nenastane
     const iso = F.iso(datum);
     const najem = F.num(p.najem_mesic);
-    const zacit = pridejDny(datum, -DNI_ZACIT), odeslat = pridejDny(datum, -DNI_ODESLAT);
+    const zacit = minusMesice(datum, MESICE_ZACIT), odeslat = pridejDny(datum, -DNI_ODESLAT);
     // vyřešeno = je schválený / odeslaný návrh k tomuto datu, nebo už platí dodatek od tohoto data
     const navrh = (data.najem_navrhy || []).some((n) => n.byt_id === byt.id && String(n.plati_od).slice(0, 10) === iso && (n.stav === "schvaleno" || n.stav === "odeslano"));
     const dodatek = F.pronajmyBytu(byt, data.pronajmy).some((x) => String(x.od).slice(0, 10) === iso);
@@ -281,7 +286,7 @@
     return out.filter((x) => !x.vyreseno && F.d(x.datum) <= hranice && (x.dni >= -60 || x.typ === "trh")).sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0));
   }
 
-  const Najem = { ZDROJE, DNI_PRED_KONCEM, DNI_ZACIT, DNI_ODESLAT, DNI_STARE_TRHU, posledniIndex, dolozka, barvyNajmu, nejblizsiTermin, seradBytyPodleTerminu, upozorneniDolozky, terminy, stavCpi, terminyTrhu, TERMINY_TRHU, aktualniNajem, poslednTrh, posledniNavrh, podklad, poradiPodleKonce };
+  const Najem = { ZDROJE, DNI_PRED_KONCEM, MESICE_ZACIT, DNI_ODESLAT, DNI_STARE_TRHU, posledniIndex, dolozka, barvyNajmu, nejblizsiTermin, seradBytyPodleTerminu, upozorneniDolozky, terminy, stavCpi, terminyTrhu, TERMINY_TRHU, aktualniNajem, poslednTrh, posledniNavrh, podklad, poradiPodleKonce };
   root.Najem = Najem;
   if (typeof module !== "undefined") module.exports = Najem;
 })(typeof window !== "undefined" ? window : globalThis);

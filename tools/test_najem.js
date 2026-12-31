@@ -117,14 +117,14 @@ assert.strictEqual(tt.splatne, false);
 const sm = (extra = {}) => ({ byt_id: "d", najemce: "X", od: "2026-01-01", do: "2027-12-31", najem_mesic: 22000, typ: "smlouva", inflacni_dolozka: true, ...extra });
 const dd = (pron, navrhy = []) => ({ byty: [{ id: "d", nazev: "D", plocha_m2: 50 }], pronajmy: pron, najem_trh: [], najem_navrhy: navrhy, hypoteky: [] });
 const byD = (x) => x.byty[0];
-assert.strictEqual(N.DNI_ZACIT, 60);
+assert.strictEqual(N.MESICE_ZACIT, 3);
 assert.strictEqual(N.DNI_ODESLAT, 30);
 
-// 2letá smlouva od 1. 1. 2026: zvýšení lze od 1. 1. 2027, začít 60 dní předem (2. 11.), odeslat 30 dní předem (2. 12.)
+// 2letá smlouva od 1. 1. 2026: zvýšení lze od 1. 1. 2027, začít 3 měsíce předem (1. 10.), odeslat 30 dní předem (2. 12.)
 const d0 = dd([sm()]);
 let dl = N.dolozka(byD(d0), d0, cpi, "2026-11-17");
 assert.strictEqual(dl.datum, "2027-01-01");
-assert.strictEqual(dl.zacit, "2026-11-02");
+assert.strictEqual(dl.zacit, "2026-10-01");
 assert.strictEqual(dl.odeslat, "2026-12-02");
 assert.strictEqual(dl.dniDoDatumu, 45);
 assert.strictEqual(dl.dniDoOdeslani, 15);
@@ -134,18 +134,23 @@ assert.strictEqual(dl.vyreseno, false);
 // po termínu odeslání
 dl = N.dolozka(byD(d0), d0, cpi, "2026-12-05");
 assert.strictEqual(dl.poTerminu, true);
-// před začátkem řešení se nehlásí
-dl = N.dolozka(byD(d0), d0, cpi, "2026-11-01");
+// před začátkem řešení se nehlásí, od prvního dne ano
+dl = N.dolozka(byD(d0), d0, cpi, "2026-09-30");
 assert.strictEqual(dl.kReseni, false);
+dl = N.dolozka(byD(d0), d0, cpi, "2026-10-01");
+assert.strictEqual(dl.kReseni, true);
 // smlouva začínající uprostřed roku: první výročí
 const dm = dd([sm({ od: "2026-06-01", do: "2028-05-31" })]);
 dl = N.dolozka(byD(dm), dm, cpi, "2026-11-17");
 assert.strictEqual(dl.datum, "2027-06-01");
-assert.strictEqual(dl.zacit, "2027-04-02");
+assert.strictEqual(dl.zacit, "2027-03-01");
 assert.strictEqual(dl.kReseni, false);
 // 29. 2. + 1 rok = 28. 2.
 const dy = dd([sm({ od: "2028-02-29", do: "2030-02-28" })]);
 assert.strictEqual(N.dolozka(byD(dy), dy, cpi, "2028-03-01").datum, "2029-02-28");
+// začátek řešení na konci měsíce: 31. 5. − 3 měsíce = 28. 2.
+const dk = dd([sm({ zvyseni_od: "2027-05-31" })]);
+assert.strictEqual(N.dolozka(byD(dk), dk, cpi, "2026-11-17").zacit, "2027-02-28");
 // ručně zadané datum má přednost
 const dz = dd([sm({ zvyseni_od: "2027-02-01" })]);
 assert.strictEqual(N.dolozka(byD(dz), dz, cpi, "2026-11-17").datum, "2027-02-01");
@@ -176,12 +181,12 @@ assert.strictEqual(up.length, 1);
 assert.strictEqual(up[0].uroven, "varovani");
 assert.strictEqual(up[0].typ, "dolozka");
 assert.strictEqual(N.upozorneniDolozky(d0, cpi, "2026-12-05")[0].uroven, "chyba"); // po termínu odeslání
-assert.strictEqual(N.upozorneniDolozky(d0, cpi, "2026-11-01").length, 0);
+assert.strictEqual(N.upozorneniDolozky(d0, cpi, "2026-09-30").length, 0);
 const tm = N.terminy(d0, cpi, "2026-11-17");
 assert.deepStrictEqual(tm.map((x) => x.typ), ["trh", "dolozka-zacit", "dolozka-odeslat", "dolozka", "konec"]); // trh: zmeškaný termín 20. 8., data nikdy nezapsána
 assert.ok(tm.every((x, i) => i === 0 || tm[i - 1].datum <= x.datum));
 assert.strictEqual(tm.find((x) => x.typ === "dolozka-odeslat").dni, 15);
-assert.strictEqual(tm.find((x) => x.typ === "dolozka-zacit").dni, -15);
+assert.strictEqual(tm.find((x) => x.typ === "dolozka-zacit").dni, -47);
 assert.strictEqual(N.terminy(dv, cpi, "2026-11-17").some((x) => x.typ.startsWith("dolozka")), false); // vyřešené se nehlídá
 
 // ---- barevné období nájmu: skutečnost + plán ze smlouvy / návrhu
